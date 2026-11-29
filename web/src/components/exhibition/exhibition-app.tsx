@@ -21,7 +21,11 @@ import { UI, pickLocalized } from "@/lib/i18n";
 import { useGalleryLocale } from "@/lib/use-gallery-locale";
 import { LangSwitcher } from "@/components/lang-switcher";
 import { ModalShell } from "@/components/modal-shell";
-import { shouldCompositeHeldMapOverMedia } from "@/lib/gallery-three/booklet-interact";
+import {
+  heldMapSourceKey,
+  resolveHeldMapPages,
+  shouldCompositeHeldMapOverMedia,
+} from "@/lib/gallery-three/booklet-interact";
 import { usePresenceSession } from "@/lib/presence/use-presence-session";
 import { GalleryScene3D } from "./gallery-scene-3d";
 import { BookletOverlay } from "./booklet-overlay";
@@ -185,24 +189,6 @@ export function ExhibitionApp() {
     void el.play().catch(() => undefined);
   }, [videoOverlay]);
 
-  // Held map page-turn (no HUD chrome) while raised in hands.
-  useEffect(() => {
-    if (!bookletOwned || !bookletOpen || artBookletOpen) return;
-    const pages = catalog ? normalizeSettings(catalog.settings).entrance.booklet : [];
-    if (pages.length <= 1) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setBookletPage((i) => advanceBookletPageIndex(i, -1, pages.length));
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        setBookletPage((i) => advanceBookletPageIndex(i, 1, pages.length));
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [bookletOwned, bookletOpen, artBookletOpen, catalog]);
-
   function openFooterModal(kind: FooterModal) {
     if (kind === "review") {
       setReviewStatus("idle");
@@ -252,7 +238,52 @@ export function ExhibitionApp() {
     ? normalizeSettings(sceneCatalog.settings)
     : null;
 
-  /** Look-away / Escape / spawn: drop art focus and art sheet; held map stays entrance pages. */
+  const mediaOpen = !!imageOverlay || !!videoOverlay || !!modelOverlay;
+
+  /** Fullscreen View → artwork booklet; otherwise foyer welcome pages. */
+  const heldMapPages = useMemo(() => {
+    const entrance = sceneCatalog
+      ? normalizeSettings(sceneCatalog.settings).entrance.booklet
+      : [];
+    const artPages =
+      mediaOpen && selected ? normalizeArtworkBooklet(selected) : null;
+    return resolveHeldMapPages({
+      mediaOpen,
+      selectedArtworkId: selected?.id ?? null,
+      artworkBooklet: artPages,
+      entranceBooklet: entrance,
+    });
+  }, [mediaOpen, selected, sceneCatalog]);
+
+  const mapSourceKey = heldMapSourceKey({
+    mediaOpen,
+    selectedArtworkId: selected?.id ?? null,
+  });
+
+  // Reset page when swapping foyer ↔ artwork (or between artworks).
+  useEffect(() => {
+    setBookletPage(0);
+  }, [mapSourceKey]);
+
+  // Held map page-turn (no HUD chrome) while raised in hands.
+  useEffect(() => {
+    if (!bookletOwned || !bookletOpen || artBookletOpen) return;
+    const pages = heldMapPages;
+    if (pages.length <= 1) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setBookletPage((i) => advanceBookletPageIndex(i, -1, pages.length));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setBookletPage((i) => advanceBookletPageIndex(i, 1, pages.length));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [bookletOwned, bookletOpen, artBookletOpen, heldMapPages]);
+
+  /** Look-away / Escape / spawn: drop art focus and art sheet. */
   function onSelectArtwork(art: Artwork | null) {
     setSelected(art);
     if (!art) {
@@ -336,7 +367,6 @@ export function ExhibitionApp() {
     return normalizeArtworkBooklet(art);
   }, [artBookletId, artworks, sceneCatalog]);
 
-  const mediaOpen = !!imageOverlay || !!videoOverlay || !!modelOverlay;
   /** Owned map = FP mesh only; raise canvas over View (no Map HUD sheet). */
   const compositeHeldMapOverMedia = shouldCompositeHeldMapOverMedia({
     mediaOpen,
@@ -468,7 +498,7 @@ export function ExhibitionApp() {
         presence={presenceScene}
         bookletOwned={bookletOwned}
         bookletRaised={bookletOpen}
-        mapPages={settings.entrance.booklet}
+        mapPages={heldMapPages}
         mapPageIndex={bookletPage}
         freezeLookSelection={mediaOpen}
         compositeHeldMapOverMedia={compositeHeldMapOverMedia}
@@ -784,7 +814,7 @@ export function ExhibitionApp() {
           {bookletOwned &&
           bookletOpen &&
           !artBookletOpen &&
-          settings.entrance.booklet.length > 1 ? (
+          heldMapPages.length > 1 ? (
             <div className="pointer-events-auto flex items-center gap-2 rounded bg-black/45 px-2 py-1 backdrop-blur-sm">
               <button
                 type="button"
@@ -792,30 +822,22 @@ export function ExhibitionApp() {
                 disabled={bookletPage <= 0}
                 onClick={() =>
                   setBookletPage((i) =>
-                    advanceBookletPageIndex(
-                      i,
-                      -1,
-                      settings.entrance.booklet.length,
-                    ),
+                    advanceBookletPageIndex(i, -1, heldMapPages.length),
                   )
                 }
               >
                 ←
               </button>
               <span className="text-[0.65rem] text-white/60">
-                {bookletPage + 1} / {settings.entrance.booklet.length}
+                {bookletPage + 1} / {heldMapPages.length}
               </span>
               <button
                 type="button"
                 className="btn btn-ghost !py-1 !px-2 !text-[0.7rem]"
-                disabled={bookletPage >= settings.entrance.booklet.length - 1}
+                disabled={bookletPage >= heldMapPages.length - 1}
                 onClick={() =>
                   setBookletPage((i) =>
-                    advanceBookletPageIndex(
-                      i,
-                      1,
-                      settings.entrance.booklet.length,
-                    ),
+                    advanceBookletPageIndex(i, 1, heldMapPages.length),
                   )
                 }
               >

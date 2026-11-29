@@ -71,6 +71,41 @@ export function shouldCompositeHeldMapOverMedia(opts: {
   return opts.mediaOpen && opts.bookletOwned;
 }
 
+/**
+ * Held FP map content source while raised:
+ * - fullscreen View open + selected art → that artwork's booklet pages
+ * - otherwise → foyer/entrance welcome booklet
+ *
+ * Q / Map still raise/lower the same mesh; only the painted pages switch.
+ */
+export function resolveHeldMapPages<T>(opts: {
+  mediaOpen: boolean;
+  selectedArtworkId: string | null | undefined;
+  artworkBooklet: T[] | null | undefined;
+  entranceBooklet: T[];
+}): T[] {
+  if (
+    opts.mediaOpen &&
+    opts.selectedArtworkId &&
+    Array.isArray(opts.artworkBooklet) &&
+    opts.artworkBooklet.length > 0
+  ) {
+    return opts.artworkBooklet;
+  }
+  return opts.entranceBooklet;
+}
+
+/** Stable key for resetting page index when held-map source swaps. */
+export function heldMapSourceKey(opts: {
+  mediaOpen: boolean;
+  selectedArtworkId: string | null | undefined;
+}): string {
+  if (opts.mediaOpen && opts.selectedArtworkId) {
+    return `art:${opts.selectedArtworkId}`;
+  }
+  return "entrance";
+}
+
 /** Camera-local offset for the held map quad (meters). */
 export type HeldBookletLocalPose = {
   position: { x: number; y: number; z: number };
@@ -172,7 +207,7 @@ function wrapCanvasLines(
   return lines;
 }
 
-/** Draw entrance booklet page onto a parchment canvas for the FP held map. */
+/** Draw a booklet page onto a parchment canvas for the FP held map. */
 export function paintHeldMapPage(
   canvas: HTMLCanvasElement,
   opts: { title: string; body: string; pageLabel?: string },
