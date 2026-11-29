@@ -4,8 +4,12 @@ import * as THREE from "three";
 import { shapeLocalVertices, applyTransform } from "../layout-geometry.ts";
 import { roomCentroid, inwardNormal } from "./room-geometry.ts";
 import {
+  DOORWAY_INNER_BIAS,
+  DOORWAY_INNER_EXTRA,
+  DOORWAY_MESH_THICKNESS,
   DOORWAY_PASSAGE_THICKNESS,
   WALL_CORNER_JOIN,
+  WALL_PLANE_BIAS,
   WALL_THICKNESS,
 } from "./constants.ts";
 import { addWallSlab, buildWallAlongEdge } from "./wall-mesh.ts";
@@ -58,6 +62,14 @@ test("doorway passage is one step thicker than walls", () => {
     DOORWAY_PASSAGE_THICKNESS > WALL_THICKNESS + 0.01,
     "doorway volume must be thicker than walls",
   );
+  assert.ok(
+    DOORWAY_INNER_EXTRA > 0.01,
+    "inner reveal boost must add one modeling step",
+  );
+  assert.equal(
+    DOORWAY_MESH_THICKNESS,
+    DOORWAY_PASSAGE_THICKNESS + DOORWAY_INNER_EXTRA,
+  );
   const a = { x: 0, z: 0 };
   const b = { x: 8, z: 0 };
   const verts = [
@@ -69,19 +81,26 @@ test("doorway passage is one step thicker than walls", () => {
   const group = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial();
   buildWallAlongEdge(group, a, b, 4, mat, verts);
+  const expectedZ = DOORWAY_INNER_BIAS + WALL_PLANE_BIAS;
   let foundThick = false;
+  let foundBias = false;
   group.traverse((obj) => {
     if (obj.isMesh && obj.geometry?.parameters) {
       if (
-        Math.abs(obj.geometry.parameters.width - DOORWAY_PASSAGE_THICKNESS) <
-        1e-6
+        Math.abs(obj.geometry.parameters.width - DOORWAY_MESH_THICKNESS) < 1e-6
       ) {
         foundThick = true;
+        // Parent group is shifted inward so outer face stays put.
+        const root = obj.parent;
+        if (root && Math.abs(root.position.z - expectedZ) < 1e-5) {
+          foundBias = true;
+        }
       }
     }
   });
   assert.ok(
     foundThick,
-    "doorway lintel/jambs must use DOORWAY_PASSAGE_THICKNESS",
+    "doorway lintel/jambs must use DOORWAY_MESH_THICKNESS",
   );
+  assert.ok(foundBias, "doorway slabs must bias extra depth inward");
 });

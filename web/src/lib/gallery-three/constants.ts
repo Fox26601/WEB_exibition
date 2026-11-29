@@ -8,6 +8,20 @@ export const WALL_THICKNESS = 0.18;
  * (STEP_RISE is defined below; keep numeric form here to avoid TDZ.)
  */
 export const DOORWAY_PASSAGE_THICKNESS = WALL_THICKNESS + 0.18;
+/**
+ * Extra depth on the INNER face of the opening only (one modeling step).
+ * Added to passage thickness and biased inward so the outer face stays put —
+ * not a fatter global outer frame.
+ */
+export const DOORWAY_INNER_EXTRA = 0.18;
+/** Full doorway mesh thickness after inner reveal boost. */
+export const DOORWAY_MESH_THICKNESS =
+  DOORWAY_PASSAGE_THICKNESS + DOORWAY_INNER_EXTRA;
+/**
+ * Shift slab center along the inward normal so the outer face matches the
+ * pre-boost passage thickness (extra volume lands inside the room).
+ */
+export const DOORWAY_INNER_BIAS = DOORWAY_INNER_EXTRA * 0.5;
 /** Painting offset from wall edge. */
 export const WALL_INSET = 0.08;
 /** Interior wall plane offset from edge. */
