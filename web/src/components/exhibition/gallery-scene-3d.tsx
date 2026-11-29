@@ -75,7 +75,7 @@ type Props = {
   bookletOwned?: boolean;
   /** True while the held map is raised in first-person hands. */
   bookletRaised?: boolean;
-  /** Entrance booklet pages painted onto the FP held map. */
+  /** Pages painted onto the FP held map (foyer or active artwork booklet). */
   mapPages?: BookletPage[];
   mapPageIndex?: number;
   /** When true, look-at must not clear / swap the current artwork selection. */

@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   heldBookletLocalPose,
+  heldMapSourceKey,
   HELD_BOOKLET_LOWERED,
   HELD_BOOKLET_RAISED,
   isWithinPedestalReach,
   PEDESTAL_INTERACT_RADIUS,
   resolveBookletKeyAction,
   resolveExhibitionQAction,
+  resolveHeldMapPages,
   shouldCompositeHeldMapOverMedia,
 } from "./booklet-interact.ts";
 
@@ -24,6 +26,76 @@ describe("shouldCompositeHeldMapOverMedia", () => {
     assert.equal(
       shouldCompositeHeldMapOverMedia({ mediaOpen: false, bookletOwned: true }),
       false,
+    );
+  });
+});
+
+describe("resolveHeldMapPages", () => {
+  const entrance = [{ key: "1", title: "Welcome" }];
+  const artwork = [{ key: "1", title: "Dawn" }, { key: "2", title: "More" }];
+
+  it("uses artwork booklet while fullscreen View is open", () => {
+    assert.equal(
+      resolveHeldMapPages({
+        mediaOpen: true,
+        selectedArtworkId: "art-1",
+        artworkBooklet: artwork,
+        entranceBooklet: entrance,
+      }),
+      artwork,
+    );
+  });
+
+  it("restores foyer booklet when View is closed", () => {
+    assert.equal(
+      resolveHeldMapPages({
+        mediaOpen: false,
+        selectedArtworkId: "art-1",
+        artworkBooklet: artwork,
+        entranceBooklet: entrance,
+      }),
+      entrance,
+    );
+  });
+
+  it("keeps foyer booklet when View is open but no art selected", () => {
+    assert.equal(
+      resolveHeldMapPages({
+        mediaOpen: true,
+        selectedArtworkId: null,
+        artworkBooklet: artwork,
+        entranceBooklet: entrance,
+      }),
+      entrance,
+    );
+  });
+
+  it("falls back to foyer when artwork booklet is empty", () => {
+    assert.equal(
+      resolveHeldMapPages({
+        mediaOpen: true,
+        selectedArtworkId: "art-1",
+        artworkBooklet: [],
+        entranceBooklet: entrance,
+      }),
+      entrance,
+    );
+  });
+});
+
+describe("heldMapSourceKey", () => {
+  it("keys by artwork id only while media is open", () => {
+    assert.equal(
+      heldMapSourceKey({ mediaOpen: true, selectedArtworkId: "loop" }),
+      "art:loop",
+    );
+    assert.equal(
+      heldMapSourceKey({ mediaOpen: false, selectedArtworkId: "loop" }),
+      "entrance",
+    );
+    assert.equal(
+      heldMapSourceKey({ mediaOpen: true, selectedArtworkId: null }),
+      "entrance",
     );
   });
 });
