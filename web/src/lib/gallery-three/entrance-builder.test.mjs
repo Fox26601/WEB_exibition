@@ -4,6 +4,7 @@ import {
   buildEntranceModule,
   computeEntrancePose,
   ENTRANCE_ARCH_HEIGHT,
+  ENTRANCE_ARCH_INNER_Z,
   ENTRANCE_ARCH_THICKNESS,
   ENTRANCE_ARCH_WIDTH,
   ENTRANCE_SCHEMATIC_DEPTH,
@@ -13,6 +14,8 @@ import {
 } from "./entrance-builder.ts";
 import {
   DOOR_CLEAR_HEIGHT,
+  DOORWAY_INNER_BIAS,
+  DOORWAY_MESH_THICKNESS,
   DOORWAY_PASSAGE_THICKNESS,
   ENTRANCE_SPAWN_FROM_BACK,
   GALLERY_FLOOR_RAISE,
@@ -28,9 +31,34 @@ import {
 } from "../layout-geometry.ts";
 
 describe("portal thickness", () => {
-  it("arch depth matches doorway passage (one step thicker than walls)", () => {
-    assert.equal(ENTRANCE_ARCH_THICKNESS, DOORWAY_PASSAGE_THICKNESS);
+  it("arch depth matches doorway mesh with inner reveal boost", () => {
+    assert.equal(ENTRANCE_ARCH_THICKNESS, DOORWAY_MESH_THICKNESS);
+    assert.ok(ENTRANCE_ARCH_THICKNESS > DOORWAY_PASSAGE_THICKNESS);
     assert.ok(ENTRANCE_ARCH_THICKNESS > WALL_THICKNESS);
+    assert.equal(ENTRANCE_ARCH_INNER_Z, DOORWAY_INNER_BIAS);
+  });
+
+  it("arch pillars sit on gallery (+Z) so foyer outer face stays put", () => {
+    const catalog = { settings: {}, artworks: [] };
+    const built = buildEntranceModule(null, catalog, {
+      entrancePose: { x: 0, z: -ENTRANCE_SCHEMATIC_DEPTH * 0.5, rotation: 0 },
+    });
+    const pillar = built.root.getObjectByName("ArchPillarL");
+    assert.ok(pillar);
+    assert.equal(pillar.position.z, ENTRANCE_ARCH_INNER_Z);
+    const params = pillar.geometry?.parameters;
+    assert.ok(params);
+    assert.ok(
+      Math.abs(params.depth - ENTRANCE_ARCH_THICKNESS) < 1e-9,
+      `arch depth ${params.depth} must equal ENTRANCE_ARCH_THICKNESS`,
+    );
+    // Foyer-facing face ≈ −DOORWAY_PASSAGE_THICKNESS/2 (unchanged vs prior arch).
+    const foyerFace = pillar.position.z - params.depth * 0.5;
+    assert.ok(
+      Math.abs(foyerFace - -DOORWAY_PASSAGE_THICKNESS * 0.5) < 1e-9,
+      `foyer face ${foyerFace} should match prior outer extent`,
+    );
+    built.dispose();
   });
 });
 

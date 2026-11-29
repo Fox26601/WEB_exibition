@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { Vec2 } from "@/lib/layout-geometry";
 import {
   DOOR_CLEAR_HEIGHT,
-  DOORWAY_PASSAGE_THICKNESS,
+  DOORWAY_INNER_BIAS,
+  DOORWAY_MESH_THICKNESS,
   GALLERY_HEIGHT,
   WALL_CORNER_JOIN,
   WALL_PLANE_BIAS,
@@ -24,6 +25,11 @@ export type WallSlabJoins = {
   joinB?: number;
   /** Override slab thickness (defaults to WALL_THICKNESS). */
   thickness?: number;
+  /**
+   * Shift slab center along the inward normal (meters). Used so doorway
+   * inner-reveal boost does not push the outer face farther out.
+   */
+  inwardBias?: number;
 };
 
 /**
@@ -57,6 +63,7 @@ export function addWallSlab(
   const midZ = (a.z + b.z) * 0.5 + uz * ((padB - padA) * 0.5);
   const inward = inwardNormal(a, b, centroid);
   const thickness = Math.max(0.02, joins.thickness ?? WALL_THICKNESS);
+  const inwardBias = joins.inwardBias ?? 0;
 
   let yaw = Math.atan2(dx, dz);
   const localXx = Math.cos(yaw);
@@ -65,11 +72,12 @@ export function addWallSlab(
     yaw += Math.PI;
   }
   /** Center slab on the layout edge (half thickness inside/outside). */
+  const planePush = WALL_PLANE_BIAS + inwardBias;
   const group = new THREE.Group();
   group.position.set(
-    midX + inward.x * WALL_PLANE_BIAS,
+    midX + inward.x * planePush,
     bottomY + height * 0.5,
-    midZ + inward.z * WALL_PLANE_BIAS,
+    midZ + inward.z * planePush,
   );
   group.rotation.y = yaw;
   const slab = new THREE.Mesh(
@@ -141,8 +149,14 @@ export function buildWallAlongEdge(
     wallTop - 0.18,
   );
   const lintelH = Math.max(0.18, wallTop - lintelBottom);
-  // Doorway/portal volume is one step thicker than walls (hides seam joints).
-  const doorThick = DOORWAY_PASSAGE_THICKNESS;
+  // Doorway volume: prior passage thickness + one-step inner reveal bias.
+  const doorThick = DOORWAY_MESH_THICKNESS;
+  const doorJoins = {
+    joinA: 0,
+    joinB: 0,
+    thickness: doorThick,
+    inwardBias: DOORWAY_INNER_BIAS,
+  };
   if (halfRemain < 0.05) {
     addWallSlab(
       parent,
@@ -152,7 +166,7 @@ export function buildWallAlongEdge(
       centroid,
       lintelH,
       lintelBottom,
-      { joinA: 0, joinB: 0, thickness: doorThick },
+      doorJoins,
     );
     return;
   }
@@ -193,7 +207,7 @@ export function buildWallAlongEdge(
       centroid,
       fullH,
       bottomY,
-      { joinA: 0, joinB: 0, thickness: doorThick },
+      doorJoins,
     );
     addWallSlab(
       parent,
@@ -203,7 +217,7 @@ export function buildWallAlongEdge(
       centroid,
       fullH,
       bottomY,
-      { joinA: 0, joinB: 0, thickness: doorThick },
+      doorJoins,
     );
   }
   addWallSlab(
@@ -214,6 +228,6 @@ export function buildWallAlongEdge(
     centroid,
     lintelH,
     lintelBottom,
-    { joinA: 0, joinB: 0, thickness: doorThick },
+    doorJoins,
   );
 }

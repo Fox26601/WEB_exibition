@@ -7,7 +7,8 @@ import {
   ENTRANCE_WIDTH,
 } from "@/lib/layout-geometry";
 import {
-  DOORWAY_PASSAGE_THICKNESS,
+  DOORWAY_INNER_BIAS,
+  DOORWAY_MESH_THICKNESS,
   ENTRANCE_SPAWN_FROM_BACK,
   FLOOR_THICKNESS,
   FLOOR_Y,
@@ -37,8 +38,14 @@ export const ENTRANCE_WORLD_DEPTH = ENTRANCE_DEPTH;
 export const ENTRANCE_ARCH_WIDTH = LAYOUT_ARCH_WIDTH;
 /** Arch height from foyer floor; keeps ~2.06 m clear above the raised gallery. */
 export const ENTRANCE_ARCH_HEIGHT = GALLERY_FLOOR_RAISE + 2.06;
-/** Portal arch depth — one step thicker than walls (hides joint seams). */
-export const ENTRANCE_ARCH_THICKNESS = DOORWAY_PASSAGE_THICKNESS;
+/**
+ * Portal arch depth — passage thickness + one-step inner reveal.
+ * Mesh is shifted +Z (gallery) by DOORWAY_INNER_BIAS so foyer-side outer
+ * face stays where the prior thicker arch sat.
+ */
+export const ENTRANCE_ARCH_THICKNESS = DOORWAY_MESH_THICKNESS;
+/** Local +Z offset so extra arch depth lands on the gallery / inner side. */
+export const ENTRANCE_ARCH_INNER_Z = DOORWAY_INNER_BIAS;
 /** Plan/portal half-depth uses the same constant as the 3D corridor. */
 export const ENTRANCE_SCHEMATIC_DEPTH = ENTRANCE_DEPTH;
 
@@ -221,14 +228,15 @@ export function buildEntranceModule(
     ),
   );
 
-  // Arch at portal (local z = 0)
+  // Arch at portal — thicker on gallery (+Z) inner reveal, foyer face held.
   const halfGap = ENTRANCE_ARCH_WIDTH * 0.5;
   const pillarW = 0.32;
+  const archZ = ENTRANCE_ARCH_INNER_Z;
   root.add(
     boxMesh(
       "ArchPillarL",
       [pillarW, ENTRANCE_ARCH_HEIGHT, ENTRANCE_ARCH_THICKNESS],
-      [-halfGap - pillarW * 0.5, ENTRANCE_ARCH_HEIGHT * 0.5, 0],
+      [-halfGap - pillarW * 0.5, ENTRANCE_ARCH_HEIGHT * 0.5, archZ],
       trimMat,
     ),
   );
@@ -236,7 +244,7 @@ export function buildEntranceModule(
     boxMesh(
       "ArchPillarR",
       [pillarW, ENTRANCE_ARCH_HEIGHT, ENTRANCE_ARCH_THICKNESS],
-      [halfGap + pillarW * 0.5, ENTRANCE_ARCH_HEIGHT * 0.5, 0],
+      [halfGap + pillarW * 0.5, ENTRANCE_ARCH_HEIGHT * 0.5, archZ],
       trimMat,
     ),
   );
@@ -244,7 +252,7 @@ export function buildEntranceModule(
     boxMesh(
       "ArchLintel",
       [ENTRANCE_ARCH_WIDTH + pillarW * 2, 0.4, ENTRANCE_ARCH_THICKNESS + 0.05],
-      [0, ENTRANCE_ARCH_HEIGHT + 0.2, 0],
+      [0, ENTRANCE_ARCH_HEIGHT + 0.2, archZ],
       trimMat,
     ),
   );
@@ -256,7 +264,7 @@ export function buildEntranceModule(
       boxMesh(
         "ArchFillL",
         [side, h, ENTRANCE_ARCH_THICKNESS * 0.7],
-        [-sideX, h * 0.5, 0],
+        [-sideX, h * 0.5, archZ],
         wallMat,
       ),
     );
@@ -264,7 +272,7 @@ export function buildEntranceModule(
       boxMesh(
         "ArchFillR",
         [side, h, ENTRANCE_ARCH_THICKNESS * 0.7],
-        [sideX, h * 0.5, 0],
+        [sideX, h * 0.5, archZ],
         wallMat,
       ),
     );
